@@ -1,0 +1,14 @@
+# Environment - NEVER commit credentials
+.env
+
+# n8n data
+n8n_data/
+postgres_data/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/

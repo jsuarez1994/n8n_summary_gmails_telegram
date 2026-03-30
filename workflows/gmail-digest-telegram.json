@@ -1,0 +1,128 @@
+{
+  "name": "Gmail Daily Digest → WhatsApp",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 10
+            }
+          ]
+        }
+      },
+      "id": "node-schedule",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        256,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "returnAll": true,
+        "filters": {
+          "q": "={{ 'after:' + $now.minus({days:1}).toFormat('yyyy/MM/dd') + ' before:' + $now.toFormat('yyyy/MM/dd') }}"
+        }
+      },
+      "id": "node-gmail",
+      "name": "Gmail - Get Yesterday Emails",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        512,
+        304
+      ],
+      "webhookId": "1a0ecc03-af42-4f47-bc31-23344e8cabd2",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "Jfntz8tk7ii24gVK",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const emails = $input.all();\n\nconst CATEGORY_MAP = {\n  'CATEGORY_PERSONAL': 'Personal',\n  'CATEGORY_SOCIAL': 'Social',\n  'CATEGORY_PROMOTIONS': 'Promotions',\n  'CATEGORY_UPDATES': 'Updates',\n  'CATEGORY_FORUMS': 'Forums',\n};\n\nfunction cleanFrom(raw) {\n  if (!raw) return 'Unknown';\n  // Extract display name: \"Name\" <email> -> Name\n  const match = raw.match(/^\"?([^\"<]+)\"?\\s*</);\n  if (match) return match[1].trim();\n  // fallback: just the email address\n  return raw.replace(/<.*>/, '').trim() || raw;\n}\n\nfunction truncate(str, max) {\n  if (!str) return '(no subject)';\n  return str.length > max ? str.slice(0, max - 1) + '...' : str;\n}\n\nconst categoryOrder = ['Primary', 'Personal', 'Social', 'Updates', 'Promotions', 'Forums'];\nconst grouped = {};\n\nfor (const item of emails) {\n  const labels = item.json.labels || [];\n  const labelIds = labels.map(l => l.id);\n\n  let category = 'Primary';\n  for (const [key, name] of Object.entries(CATEGORY_MAP)) {\n    if (labelIds.includes(key)) {\n      category = name;\n      break;\n    }\n  }\n\n  if (!grouped[category]) grouped[category] = [];\n  const from = cleanFrom(item.json.From || item.json.from);\n  const subject = truncate(item.json.Subject || item.json.subject, 60);\n  grouped[category].push('- ' + from + ': ' + subject);\n}\n\nconst yesterday = new Date(Date.now() - 86400000);\nconst dateStr = yesterday.toLocaleDateString('es-ES');\n\nlet message = 'Gmail Digest ' + dateStr + '\\n' + emails.length + ' emails\\n';\n\nconst allCategories = categoryOrder.concat(\n  Object.keys(grouped).filter(c => !categoryOrder.includes(c))\n);\n\nfor (const cat of allCategories) {\n  if (!grouped[cat] || !grouped[cat].length) continue;\n  const lines = grouped[cat];\n  const MAX_PER_CAT = 8;\n  message += '\\n[' + cat.toUpperCase() + ' - ' + lines.length + ']\\n';\n  const shown = lines.slice(0, MAX_PER_CAT);\n  message += shown.join('\\n');\n  if (lines.length > MAX_PER_CAT) {\n    message += '\\n(+' + (lines.length - MAX_PER_CAT) + ' more)';\n  }\n  message += '\\n';\n}\n\n// Hard cap at 1550 chars to keep messages concise\nif (message.length > 1550) {\n  message = message.slice(0, 1547) + '...';\n}\n\nreturn [{ json: { message: message.trim() } }];"
+      },
+      "id": "node-code",
+      "name": "Format Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        752,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "469065276",
+        "text": "={{ $json.message }}",
+        "additionalFields": {}
+      },
+      "id": "node-telegram",
+      "name": "Telegram - Send Message",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1008,
+        304
+      ],
+      "webhookId": "12c5dfd0-4cb1-4023-b3be-4aa7f4324574"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Gmail - Get Yesterday Emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail - Get Yesterday Emails": {
+      "main": [
+        [
+          {
+            "node": "Format Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Digest": {
+      "main": [
+        [
+          {
+            "node": "Telegram - Send Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Europe/Madrid",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "247a26c0-8de7-41d6-b9c3-d3ceb96f2852",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "6a7246c25184153158bd8992df7748d312d1f5fcdfb680568aac2505a9cbaf8c"
+  },
+  "id": "Ifcnn392gBbRwj1U",
+  "tags": []
+}
