@@ -9,20 +9,20 @@ Plataforma personal de automatización con n8n corriendo en Docker. Objetivo pri
 **Funcionamiento:** Cada día a las **10:00 AM (Europe/Madrid)** se ejecuta un schedule que:
 
 1. Obtiene todos los correos del día anterior
-2. Los agrupa por categoría de Gmail (Primary, Social, Promotions, Updates, Forums)
+2. Los agrupa en 4 categorías (📩 Principal, 🫂 Social, 🎀 Promociones, 🔔 Notificaciones)
 3. Envía un mensaje de Telegram con este formato:
 
 ```
 Gmail Digest 29/3/2026
 16 emails
 
-[UPDATES - 11]
+[🔔 Notificaciones - 11]
 - Amazon Associates: Informe mensual para el Identificador...
 - tecnoempleo.com: Nuevas alertas de empleo: java en Sevilla
 - ...
 (+3 more)
 
-[PROMOTIONS - 5]
+[🎀 Promociones - 5]
 - TheFork: Top 100 España del mes
 - ...
 ```
